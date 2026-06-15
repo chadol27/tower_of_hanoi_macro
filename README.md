@@ -3,6 +3,9 @@
 Python mouse macro for solving a Tower of Hanoi website by clicking the
 confirmation button once, then clicking source and target pegs for each move.
 
+Target site:
+[EBS Math Tower of Hanoi](https://www.ebsmath.co.kr/innovativelrms/web_lrms/content/resource/PC/29825/index.html)
+
 ## Setup
 
 ```powershell
@@ -25,10 +28,11 @@ Or pass the disk count as the first argument:
 python main.py 5
 ```
 
-1. Enter the number of disks.
-2. Put the browser or game screen in the intended full-screen layout.
-3. Press the space bar once to start.
-4. Press the space bar again to stop the macro.
+1. Open the target site in a browser.
+2. Enter the disk count, or pass it as the first command-line argument.
+3. Use a 16:9 display/layout and put the browser or game screen in full-screen mode.
+4. Press the space bar once to start.
+5. Press the space bar again to stop the macro.
 
 The space-bar interrupt listener runs separately from the mouse macro loop, so
 the stop key can be detected while the macro is waiting between clicks.
