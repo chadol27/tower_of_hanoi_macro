@@ -3,7 +3,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event, Lock
-from typing import Any, Dict, Generator, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import pyautogui
 import yaml
@@ -200,21 +200,6 @@ def build_positions() -> Tuple[Tuple[int, int], Dict[int, Tuple[int, int]]]:
         for peg_number, percent_xy in PEG_PERCENTAGES.items()
     }
     return confirm_position, peg_positions
-
-
-def hanoi_moves(
-    disk_count: int,
-    source: int = 1,
-    auxiliary: int = 2,
-    target: int = 3,
-) -> Generator[Tuple[int, int], None, None]:
-    if disk_count == 1:
-        yield source, target
-        return
-
-    yield from hanoi_moves(disk_count - 1, source, target, auxiliary)
-    yield source, target
-    yield from hanoi_moves(disk_count - 1, auxiliary, source, target)
 
 
 def build_hanoi_move_list(
