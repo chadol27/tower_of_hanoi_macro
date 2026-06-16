@@ -1,18 +1,17 @@
 import sys
 import time
+from dataclasses import dataclass
+from pathlib import Path
 from threading import Event, Lock
-from typing import Dict, Generator, List, Optional, Tuple
+from typing import Any, Dict, Generator, List, Optional, Tuple
 
 import pyautogui
+import yaml
 from pynput import keyboard
 
 
-AFTER_MOVE_DELAY_SECONDS = .010
-HOLD_CLICK_DELAY_SECONDS = .010
-AFTER_CLICK_DELAY_SECONDS = .001
-AFTER_CONFIRM_BUTTON_DELAY_SECONDS = .05
-
 INTERRUPT_POLL_SECONDS = 0.1
+CONFIG_PATH = Path("config.yml")
 
 CONFIRM_BUTTON_PERCENT = (0.50, 0.92)
 PEG_PERCENTAGES = {
@@ -20,6 +19,14 @@ PEG_PERCENTAGES = {
     2: (0.50, 0.50),
     3: (0.83, 0.50),
 }
+
+
+@dataclass(frozen=True)
+class MacroConfig:
+    after_move_delay_seconds: float
+    hold_click_delay_seconds: float
+    after_click_delay_seconds: float
+    after_confirm_button_delay_seconds: float
 
 
 class SpaceController:
@@ -66,6 +73,53 @@ class SpaceController:
         if key == keyboard.Key.space:
             with self._lock:
                 self._space_down = False
+
+
+def read_non_negative_number(config: Dict[str, Any], key: str) -> float:
+    if key not in config:
+        raise ValueError(f"Missing required config value: {key}")
+
+    value = config[key]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"Config value must be a number: {key}")
+
+    if value < 0:
+        raise ValueError(f"Config value must be greater than or equal to 0: {key}")
+
+    return float(value)
+
+
+def load_config(config_path: Path = CONFIG_PATH) -> MacroConfig:
+    if not config_path.is_file():
+        raise ValueError(f"Config file not found: {config_path}")
+
+    try:
+        with config_path.open("r", encoding="utf-8") as config_file:
+            raw_config = yaml.safe_load(config_file)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Invalid YAML in {config_path}: {exc}") from exc
+
+    if not isinstance(raw_config, dict):
+        raise ValueError(f"Config file must contain YAML key/value pairs: {config_path}")
+
+    return MacroConfig(
+        after_move_delay_seconds=read_non_negative_number(
+            raw_config,
+            "after_move_delay_seconds",
+        ),
+        hold_click_delay_seconds=read_non_negative_number(
+            raw_config,
+            "hold_click_delay_seconds",
+        ),
+        after_click_delay_seconds=read_non_negative_number(
+            raw_config,
+            "after_click_delay_seconds",
+        ),
+        after_confirm_button_delay_seconds=read_non_negative_number(
+            raw_config,
+            "after_confirm_button_delay_seconds",
+        ),
+    )
 
 
 def read_disk_count() -> int:
@@ -168,18 +222,22 @@ def interruptible_sleep(seconds: float, stop_event: Event) -> bool:
 def click_position(
     position: Tuple[int, int],
     stop_event: Event,
-    after_click_delay_seconds: float = AFTER_CLICK_DELAY_SECONDS,
+    config: MacroConfig,
+    after_click_delay_seconds: Optional[float] = None,
 ) -> bool:
     if stop_event.is_set():
         return False
 
+    if after_click_delay_seconds is None:
+        after_click_delay_seconds = config.after_click_delay_seconds
+
     x, y = position
     pyautogui.moveTo(x, y)
-    if not interruptible_sleep(AFTER_MOVE_DELAY_SECONDS, stop_event):
+    if not interruptible_sleep(config.after_move_delay_seconds, stop_event):
         return False
 
     pyautogui.mouseDown(x=x, y=y, button="left")
-    if not interruptible_sleep(HOLD_CLICK_DELAY_SECONDS, stop_event):
+    if not interruptible_sleep(config.hold_click_delay_seconds, stop_event):
         pyautogui.mouseUp(x=x, y=y, button="left")
         return False
 
@@ -187,7 +245,7 @@ def click_position(
     return interruptible_sleep(after_click_delay_seconds, stop_event)
 
 
-def run_macro(disk_count: int, controller: SpaceController) -> bool:
+def run_macro(disk_count: int, controller: SpaceController, config: MacroConfig) -> bool:
     confirm_position, peg_positions = build_positions()
 
     print("Press the space bar to start.")
@@ -198,7 +256,8 @@ def run_macro(disk_count: int, controller: SpaceController) -> bool:
     if not click_position(
         confirm_position,
         controller.stop_event,
-        AFTER_CONFIRM_BUTTON_DELAY_SECONDS,
+        config,
+        config.after_confirm_button_delay_seconds,
     ):
         return False
 
@@ -207,9 +266,9 @@ def run_macro(disk_count: int, controller: SpaceController) -> bool:
         if controller.stop_event.is_set():
             return False
 
-        if not click_position(peg_positions[source], controller.stop_event):
+        if not click_position(peg_positions[source], controller.stop_event, config):
             return False
-        if not click_position(peg_positions[target], controller.stop_event):
+        if not click_position(peg_positions[target], controller.stop_event, config):
             return False
 
     return True
@@ -220,6 +279,12 @@ def main() -> int:
     pyautogui.PAUSE = 0
     pyautogui.MINIMUM_DURATION = 0
     pyautogui.MINIMUM_SLEEP = 0
+
+    try:
+        config = load_config()
+    except ValueError as exc:
+        print(exc)
+        return 2
 
     try:
         disk_count = parse_disk_count_argument(sys.argv[1:])
@@ -234,7 +299,7 @@ def main() -> int:
     controller.start_interrupt_thread()
 
     try:
-        completed = run_macro(disk_count, controller)
+        completed = run_macro(disk_count, controller, config)
     except pyautogui.FailSafeException:
         print("Stopped by PyAutoGUI failsafe.")
         completed = False

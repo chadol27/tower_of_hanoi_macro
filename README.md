@@ -46,12 +46,12 @@ The macro uses a human-like click sequence:
 3. Release the button.
 4. Wait before the next click.
 
-If the website still misses clicks, increase these values in `main.py`:
+If the website still misses clicks, increase these values in `config.yml`:
 
-- `AFTER_MOVE_DELAY_SECONDS`
-- `HOLD_CLICK_DELAY_SECONDS`
-- `AFTER_CLICK_DELAY_SECONDS`
-- `AFTER_CONFIRM_BUTTON_DELAY_SECONDS`
+- `after_move_delay_seconds`
+- `hold_click_delay_seconds`
+- `after_click_delay_seconds`
+- `after_confirm_button_delay_seconds`
 
 `pyautogui.PAUSE` is set to `0` in the program so PyAutoGUI does not add its
 default delay after every mouse command.

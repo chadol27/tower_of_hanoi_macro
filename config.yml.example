@@ -1,0 +1,4 @@
+after_move_delay_seconds: 0.0175
+hold_click_delay_seconds: 0.0175
+after_click_delay_seconds: 0.0175
+after_confirm_button_delay_seconds: 0.03
