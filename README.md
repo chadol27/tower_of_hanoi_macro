@@ -37,6 +37,14 @@ python main.py 5
 The space-bar interrupt listener runs separately from the mouse macro loop, so
 the stop key can be detected while the macro is waiting between clicks.
 
+## Mode
+
+Set `mode` in `config.yml`:
+
+- `MOUSE`: click peg positions with the mouse.
+- `KEYBOARD`: click the confirmation button with the mouse, then press keys
+  `1`, `2`, and `3` for peg moves.
+
 ## Click Reliability
 
 The macro uses a human-like click sequence:
@@ -52,6 +60,11 @@ If the website still misses clicks, increase these values in `config.yml`:
 - `hold_click_delay_seconds`
 - `after_click_delay_seconds`
 - `after_confirm_button_delay_seconds`
+
+Keyboard mode uses these separate key timing values:
+
+- `keyboard_hold_delay_seconds`
+- `after_key_press_delay_seconds`
 
 `pyautogui.PAUSE` is set to `0` in the program so PyAutoGUI does not add its
 default delay after every mouse command.

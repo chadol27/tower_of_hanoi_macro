@@ -1,4 +1,11 @@
-after_move_delay_seconds: 0.0175
-hold_click_delay_seconds: 0.0175
-after_click_delay_seconds: 0.0175
-after_confirm_button_delay_seconds: 0.03
+# mode: MOUSE
+mode: KEYBOARD
+# MOUSE
+after_move_delay_seconds: 0.015
+hold_click_delay_seconds: 0.015
+after_click_delay_seconds: 0.015
+# KEYBOARD
+keyboard_hold_delay_seconds: 0.0075
+after_key_press_delay_seconds: 0.0075
+# CONFIRM
+after_confirm_button_delay_seconds: 0.02

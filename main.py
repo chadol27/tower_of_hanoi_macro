@@ -12,6 +12,9 @@ from pynput import keyboard
 
 INTERRUPT_POLL_SECONDS = 0.1
 CONFIG_PATH = Path("config.yml")
+MODE_MOUSE = "MOUSE"
+MODE_KEYBOARD = "KEYBOARD"
+VALID_MODES = {MODE_MOUSE, MODE_KEYBOARD}
 
 CONFIRM_BUTTON_PERCENT = (0.50, 0.92)
 PEG_PERCENTAGES = {
@@ -23,10 +26,13 @@ PEG_PERCENTAGES = {
 
 @dataclass(frozen=True)
 class MacroConfig:
+    mode: str
     after_move_delay_seconds: float
     hold_click_delay_seconds: float
     after_click_delay_seconds: float
     after_confirm_button_delay_seconds: float
+    keyboard_hold_delay_seconds: float
+    after_key_press_delay_seconds: float
 
 
 class SpaceController:
@@ -89,6 +95,22 @@ def read_non_negative_number(config: Dict[str, Any], key: str) -> float:
     return float(value)
 
 
+def read_mode(config: Dict[str, Any]) -> str:
+    key = "mode"
+    if key not in config:
+        raise ValueError(f"Missing required config value: {key}")
+
+    value = config[key]
+    if not isinstance(value, str):
+        raise ValueError(f"Config value must be MOUSE or KEYBOARD: {key}")
+
+    mode = value.upper()
+    if mode not in VALID_MODES:
+        raise ValueError(f"Config value must be MOUSE or KEYBOARD: {key}")
+
+    return mode
+
+
 def load_config(config_path: Path = CONFIG_PATH) -> MacroConfig:
     if not config_path.is_file():
         raise ValueError(f"Config file not found: {config_path}")
@@ -103,6 +125,7 @@ def load_config(config_path: Path = CONFIG_PATH) -> MacroConfig:
         raise ValueError(f"Config file must contain YAML key/value pairs: {config_path}")
 
     return MacroConfig(
+        mode=read_mode(raw_config),
         after_move_delay_seconds=read_non_negative_number(
             raw_config,
             "after_move_delay_seconds",
@@ -118,6 +141,14 @@ def load_config(config_path: Path = CONFIG_PATH) -> MacroConfig:
         after_confirm_button_delay_seconds=read_non_negative_number(
             raw_config,
             "after_confirm_button_delay_seconds",
+        ),
+        keyboard_hold_delay_seconds=read_non_negative_number(
+            raw_config,
+            "keyboard_hold_delay_seconds",
+        ),
+        after_key_press_delay_seconds=read_non_negative_number(
+            raw_config,
+            "after_key_press_delay_seconds",
         ),
     )
 
@@ -245,6 +276,32 @@ def click_position(
     return interruptible_sleep(after_click_delay_seconds, stop_event)
 
 
+def press_peg_key(peg_number: int, stop_event: Event, config: MacroConfig) -> bool:
+    if stop_event.is_set():
+        return False
+
+    key = str(peg_number)
+    pyautogui.keyDown(key)
+    if not interruptible_sleep(config.keyboard_hold_delay_seconds, stop_event):
+        pyautogui.keyUp(key)
+        return False
+
+    pyautogui.keyUp(key)
+    return interruptible_sleep(config.after_key_press_delay_seconds, stop_event)
+
+
+def select_peg(
+    peg_number: int,
+    peg_positions: Dict[int, Tuple[int, int]],
+    stop_event: Event,
+    config: MacroConfig,
+) -> bool:
+    if config.mode == MODE_KEYBOARD:
+        return press_peg_key(peg_number, stop_event, config)
+
+    return click_position(peg_positions[peg_number], stop_event, config)
+
+
 def run_macro(disk_count: int, controller: SpaceController, config: MacroConfig) -> bool:
     confirm_position, peg_positions = build_positions()
 
@@ -266,9 +323,9 @@ def run_macro(disk_count: int, controller: SpaceController, config: MacroConfig)
         if controller.stop_event.is_set():
             return False
 
-        if not click_position(peg_positions[source], controller.stop_event, config):
+        if not select_peg(source, peg_positions, controller.stop_event, config):
             return False
-        if not click_position(peg_positions[target], controller.stop_event, config):
+        if not select_peg(target, peg_positions, controller.stop_event, config):
             return False
 
     return True
